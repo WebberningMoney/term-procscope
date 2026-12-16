@@ -37,8 +37,11 @@ tail -n 1 <<<"$out"
 # ---------- 準備假的程序 ----------
 T=$(mktemp -d "${TMPDIR:-/tmp}/termprocscope-selftest.XXXXXX")
 cleanup() {
-    pkill -f "$T" 2>/dev/null
+    # 先收掉「自己啟動的」假程序（用編號，不靠指令文字去找：網頁伺服器和 sleep 的指令列裡沒有暫存資料夾路徑）
+    kill ${CL:-} ${CHILD:-} ${DECOY:-} ${WEB:-} ${STUBBORN:-} 2>/dev/null
+    pkill -f "$T" 2>/dev/null      # 其餘指令裡含有暫存資料夾路徑的（假的 claude 腳本）
     sleep 0.3
+    kill -9 ${CL:-} ${DECOY:-} ${WEB:-} ${STUBBORN:-} 2>/dev/null   # 頑固的程序不理會一般停止，補一刀
     rm -rf "$T"
 }
 trap cleanup EXIT
