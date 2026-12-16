@@ -100,6 +100,14 @@ git clone https://github.com/WebberningMoney/term-procscope.git
 
 ## 3. 每天怎麼用
 
+### 打開之後：沒有視窗，它住在選單列
+
+Term Procscope **不會開視窗，也不會出現在 Dock（螢幕下方的程式列）**。打開之後，請看螢幕**最上方的選單列**：右邊會多一個小小的終端機圖示，點它才會往下展開清單。
+
+<p align="center"><img src="docs/images/where-it-lives.png" width="620" alt="圖示在選單列、不會跳出視窗、不在 Dock（示意圖）"></p>
+
+> 💡 如果找不到圖示，可能是被其他圖示擠掉了（螢幕有瀏海時更容易），也可能是在「系統設定」的選單列相關選項裡被關閉了；可以先關掉幾個不用的選單列圖示再看看。
+
 ### 看選單列上的小圖示
 
 <p align="center"><img src="docs/images/menubar-states.png" width="560" alt="選單列圖示的三種樣子（示意圖）"></p>
@@ -155,6 +163,19 @@ git clone https://github.com/WebberningMoney/term-procscope.git
 ---
 
 ## 5. 它看得到什麼、看不到什麼
+
+<p align="center"><img src="docs/images/scope.png" width="620" alt="哪些會列出、哪些不會列出（示意圖）"></p>
+
+### 它是怎麼監看的？
+
+每 4 秒做一次，全部都只是「讀取」：
+
+1. 請 macOS 內建的 `ps` 指令列出現在所有的程式（它的名稱、啟動指令、啟動多久、是哪個程式啟動它的）。
+2. 拿這份清單對照內建的辨識規則，挑出 AI 工具和開發程式；系統程式和一般指令會被忽略。
+3. 對挑出來的程式，再請 `lsof` 指令查它開了哪些連接埠、在哪個資料夾執行。
+4. 比較兩次掃描之間它用掉的 CPU 時間，來分辨「忙碌」或「閒置」。
+
+整個過程**不連網、不寫檔、不記錄指令內容**（詳見[隱私](#10-隱私它會連到哪些地方)）。
 
 **看得到**（用 macOS 內建的 `ps` 和 `lsof` 指令讀到的外部線索）：
 
@@ -294,7 +315,7 @@ term-procscope/
 │   └── docs/             ← 開發用：產生示意圖（make_mockups.py）和 App 圖示（make_icon.py）
 ├── docs/
 │   ├── ARCHITECTURE.md   ← 給想學程式的人：架構圖、流程圖、辨識規則怎麼判斷、設計決定
-│   └── images/           ← README 用的圖（目前都是示意圖）
+│   └── images/           ← README 用的圖（都是用假資料畫的示意圖）
 ├── CHANGELOG.md          ← 每次更新改了什麼
 ├── CLAUDE.md             ← 給 AI 助理的協作守則
 └── LICENSE               ← 授權條款

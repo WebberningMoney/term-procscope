@@ -56,6 +56,30 @@ body { margin: 0; padding: 26px; display: inline-block; background: #cfd6e0;
 .st { width: 150px; text-align: center; font-size: 12px; color: #444; line-height: 1.5; }
 .st .ic { font-size: 22px; height: 30px; }
 .st .cap { background: #fff; border-radius: 6px; padding: 3px 6px; margin-bottom: 6px; display: inline-block; }
+.desk { width: 760px; height: 400px; border-radius: 12px; overflow: hidden; position: relative;
+        background: linear-gradient(160deg,#8fb4e8,#c9b8ea 55%,#f2c7c0); box-shadow: 0 10px 30px rgba(0,0,0,.2); }
+.mbar { height: 28px; background: rgba(245,245,247,.9); display: flex; align-items: center; gap: 16px; padding: 0 14px;
+        font-size: 12.5px; color: #222; }
+.mbar .sp { flex: 1; }
+.mbar .ours { position: relative; display: flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 6px;
+              outline: 3px solid #ff3b30; outline-offset: 1px; }
+.note { position: absolute; background: #fff; border-radius: 10px; padding: 8px 12px; font-size: 13px; line-height: 1.5;
+        box-shadow: 0 4px 14px rgba(0,0,0,.18); color: #1d1d1f; }
+.note b { color: #ff3b30; }
+.arrow { position: absolute; width: 2px; background: #ff3b30; }
+.dock { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 10px;
+        background: rgba(255,255,255,.45); padding: 8px 12px; border-radius: 16px; }
+.dock i { width: 44px; height: 44px; border-radius: 11px; background: rgba(60,60,67,.45); display: block; }
+.dock .ghost { width: 44px; height: 44px; border-radius: 11px; border: 2px dashed #ff3b30; display: flex; align-items: center;
+               justify-content: center; color: #ff3b30; font-size: 22px; font-weight: 700; background: rgba(255,255,255,.5); }
+.scope { display: flex; gap: 16px; width: 760px; }
+.col { flex: 1; background: #f6f6f8; border-radius: 12px; padding: 16px 18px; box-shadow: 0 6px 20px rgba(0,0,0,.15); }
+.col h2 { margin: 0 0 4px; font-size: 16px; }
+.col .hint { font-size: 12px; color: #6e6e73; margin-bottom: 10px; }
+.col ul { list-style: none; margin: 0; padding: 0; }
+.col li { font-size: 13.5px; padding: 6px 0; border-top: 1px solid #e3e3e7; line-height: 1.45; }
+.col li small { display: block; color: #6e6e73; font-size: 11.5px; }
+.yes h2 { color: #1f9d4a; } .no h2 { color: #8e8e93; }
 """
 
 TERM = '<svg width="18" height="18" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3.5" fill="{bg}" stroke="#222" stroke-width="1.8"/><path d="M6.5 9.5l3.2 2.5-3.2 2.5" fill="none" stroke="{fg}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 15h5" stroke="{fg}" stroke-width="1.8" stroke-linecap="round"/></svg>'
@@ -100,10 +124,36 @@ STATES = f"""<div class="stage"><div class="badge">示意圖</div><div class="st
  <div class="st"><div class="cap"><span class="item">{WARN}<b style="font-size:12px"> 3</b></span></div><div class="ic"></div>警告三角形＋數字<br>至少一個需要你注意</div>
 </div></div>"""
 
+WHERE = f"""<div class="stage"><div class="badge" style="top:40px">示意圖</div><div class="desk">
+  <div class="mbar"><b>Finder</b><span>檔案</span><span>編輯</span><span>顯示</span><span class="sp"></span>
+    <span>Wi-Fi</span><span>🔋</span><span class="ours">{EYE_OPEN}</span><span>週一 15:30</span></div>
+  <div class="arrow" style="left:612px;top:34px;height:62px"></div>
+  <div class="note" style="left:430px;top:96px;width:300px"><b>① 圖示在這裡</b>：螢幕最上方的選單列。<br>點它，才會往下展開清單。</div>
+  <div class="note" style="left:60px;top:160px;width:300px"><b>② 打開之後不會跳出視窗</b>。<br>桌面看起來和平常一模一樣，它安靜地在選單列工作。</div>
+  <div class="dock"><i></i><i></i><i></i><i></i><div class="ghost">✕</div></div>
+  <div class="note" style="left:395px;top:226px;width:290px;font-size:12.5px"><b>③ Dock 裡也不會有它</b><br>（紅色虛線框就是它「不會出現」的位置）</div>
+  <div class="arrow" style="left:488px;top:278px;height:46px"></div>
+</div></div>"""
+
+SCOPE = """<div class="stage"><div class="badge">示意圖</div><div class="scope">
+ <div class="col yes"><h2>✅ 會列出來</h2><div class="hint">被辨識成 AI 或開發工具的程式</div><ul>
+  <li>AI 工具<small>Claude Code、Codex、Gemini CLI、Aider、Cursor Agent</small></li>
+  <li>MCP 伺服器<small>給 AI 工具接外部功能的小程式</small></li>
+  <li>開發用的程式<small>用 node、python、ruby、php 等跑起來的腳本或伺服器</small></li>
+  <li>它們啟動的子程序<small>停止時會一起收乾淨</small></li></ul></div>
+ <div class="col no"><h2>🚫 不會列出來</h2><div class="hint">寧可漏列，也不要誤列</div><ul>
+  <li>macOS 的系統程式<small>例如 /System 底下的東西</small></li>
+  <li>一般指令<small>例如 ls、sleep、vim</small></li>
+  <li>桌面 App 與網頁版 AI<small>例如 Claude 桌面 App、瀏覽器裡的 AI 聊天</small></li>
+  <li>CPU／記憶體曲線<small>想看整台電腦，請用「活動監視器」</small></li></ul></div>
+</div></div>"""
+
 PAGES = {
     "panel.png": panel(CLAUDE + SERVER + MOCK, ("3", "目前有 3 個 AI／開發工具在執行，2 個需要你注意。"), WARN),
     "stop-confirm.png": panel(CLAUDE_CONFIRM, ("1", "目前有 1 個 AI／開發工具在執行，1 個需要你注意。"), WARN),
     "menubar-states.png": STATES,
+    "where-it-lives.png": WHERE,
+    "scope.png": SCOPE,
 }
 
 
