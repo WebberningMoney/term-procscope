@@ -219,6 +219,7 @@ struct PanelView: View {
         }
         .padding(14)
         .frame(width: 440)
+        .fixedSize(horizontal: false, vertical: true)   // 面板高度＝內容高度，卡片變少時才會跟著縮回來
     }
 
     private var cardList: some View {
@@ -301,6 +302,9 @@ struct CardView: View {
             .padding(10)
             Spacer(minLength: 0)
         }
+        // 卡片只用「內容需要的高度」：左邊的色條是 Rectangle，不限制的話會把卡片撐到跟面板剩餘空間一樣高
+        //（例如停掉其中一張卡片後，面板外框還沒縮回來，剩下的那張就會被拉得很高）
+        .fixedSize(horizontal: false, vertical: true)
         .background(Color(nsColor: .controlBackgroundColor))
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.gray.opacity(0.25), lineWidth: 1))
