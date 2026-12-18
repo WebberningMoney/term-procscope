@@ -35,6 +35,8 @@ func line(for item: WatchedItem) -> String {
         "ports=\(portTexts.joined(separator: ","))",
         "children=\(item.childCount)",
         "notes=\(item.notes.joined(separator: " | "))",
+        "about=\(item.about)",
+        "lineage=\(item.lineage.joined(separator: " > "))",
     ]
     return fields.joined(separator: "\t")
 }
@@ -76,6 +78,8 @@ func runRulesTest() -> Int32 {
         ("node /Users/tester/project/server.js 8900", "開發用程式"),
         ("node /Users/tester/project/node_modules/.bin/vite", "開發用程式"),
         ("python3 -m http.server 9000", "開發用程式"),
+        ("/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node ./server.mjs --interaction-client-id local-chatgpt:00000000-0000-0000-0000-000000000000", "開發用程式"),
+        ("/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex -c example=1", nil),
         ("/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python -m http.server 9000", "開發用程式"),
         ("./node ./hipkiLocalServer.js", nil),
         ("/usr/libexec/containermanagerd --runmode=agent", nil),
@@ -130,6 +134,31 @@ func runRulesTest() -> Int32 {
     check(ports[200] == [PortInfo(port: 5000, exposed: false)], "lsof：[::1] 只有本機")
     check(Rules.shortName("node /Users/tester/p/server.js 8900") == "server.js", "標題：腳本檔名")
     check(Rules.shortName("python3 -m http.server 9000") == "http.server", "標題：http.server")
+
+    print("")
+    print("── 白話說明 ──")
+    check(Rules.about("python3 -m http.server 9000", toolName: "開發用程式").contains("簡易網頁伺服器"), "說明：http.server 是簡易網頁伺服器")
+    check(Rules.about("/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node ./server.mjs --interaction-client-id local-chatgpt:0", toolName: "開發用程式").hasPrefix("可能是 ChatGPT"),
+          "說明：ChatGPT App 裡的 server.mjs（用「可能」的語氣）")
+    check(Rules.about("claude --resume", toolName: "Claude Code").contains("AI 助理"), "說明：Claude Code 有一般說明")
+    check(Rules.about("node /Users/tester/project/server.js 8900", toolName: "開發用程式").isEmpty, "說明：一般的開發腳本沒有合適說明就留空")
+
+    print("")
+    print("── 誰啟動的 ──")
+    check(Rules.friendlyName("/Applications/ChatGPT.app/Contents/MacOS/ChatGPT") == "ChatGPT.app", "名稱：App 本身")
+    check(Rules.friendlyName("/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex -c example=1") == "CodexCLI.app（在 ChatGPT.app 裡）",
+          "名稱：App 裡面的 App")
+    check(Rules.friendlyName("/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node ./server.mjs --id 1") == "server.mjs（在 ChatGPT.app 裡）",
+          "名稱：App 裡跑的腳本用腳本名稱")
+    check(Rules.friendlyName("/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal") == "Terminal.app", "名稱：Terminal.app")
+    check(Rules.friendlyName("-zsh") == "zsh", "名稱：登入用的 -zsh 去掉前面的減號")
+    check(Rules.friendlyName("login -pf tester") == "login", "名稱：只留程式名稱，不含參數（參數裡可能有使用者名稱）")
+    check(Rules.friendlyName("python3 -m http.server 9000") == "http.server", "名稱：http.server")
+    let chain = Rules.lineage(ancestorCommands: ["-zsh", "login -pf tester", "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"],
+                              ownName: "http.server")
+    check(chain == ["Terminal.app", "login", "zsh", "http.server"], "誰啟動的：由最上層排到自己（實際：\(chain)）")
+    let longChain = Rules.lineage(ancestorCommands: ["a", "b", "c", "d", "e", "f", "g"], ownName: "me")
+    check(longChain.count == 7 && longChain.first == "…" && longChain.last == "me", "誰啟動的：太長時只留最近 5 層，前面加「…」（實際：\(longChain)）")
 
     print("")
     if failed == 0 {

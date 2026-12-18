@@ -85,9 +85,9 @@ flowchart TB
 
 | 型別 | 在哪 | 做什麼 |
 |---|---|---|
-| `Rules` | Rules.swift | `classify`（是哪種工具）、`assess`（指令裡的風險旗標）、`parsePSLine`／`parseListening`（讀系統指令的輸出） |
+| `Rules` | Rules.swift | `classify`（是哪種工具）、`assess`（指令裡的風險旗標）、`about`（一句白話說明）、`friendlyName`／`lineage`（誰啟動的）、`parsePSLine`／`parseListening`（讀系統指令的輸出） |
 | `ProcInfo` | Rules.swift | 從 `ps` 讀到的一個程序 |
-| `WatchedItem` | Rules.swift | 畫面上的一張卡片（含 `signature`，停止時用來確認「還是同一個」） |
+| `WatchedItem` | Rules.swift | 畫面上的一張卡片（含 `signature`，停止時用來確認「還是同一個」；`about` 是白話說明、`lineage` 是誰啟動的） |
 | `Shell` | Scanner.swift | 呼叫 `ps`／`lsof`，有逾時保護 |
 | `ProcessTree` | Scanner.swift | 找子孫、找祖先 |
 | `ProcessWatcher` | Scanner.swift | `scan()` 產生卡片、`stop()` 停止 |
@@ -145,6 +145,25 @@ flowchart TD
 
 最上層才有卡片：如果一個程序的**父程序是同一種工具**（而且自己不是背景輔助程序），它只算父程序的子程序，不另外列一張。
 背景輔助程序（`daemon`、`--bg-pty-host`、`--bg-spare`）會另外歸在「背景輔助程序」區。
+
+### 白話說明（`about`）與誰啟動的（`lineage`）
+
+兩個都是為了讓人「看得懂這張卡片是什麼」，而且**都不增加讀取範圍**：
+
+- **`about`**：`Rules.about(command, toolName:)` 先依序比對 `aboutRules`（具體的，例如 `http.server`、ChatGPT App 裡的 `server.mjs`），都沒有符合才用 `aboutByTool`（依工具名稱的一般說明）。
+  只看指令文字猜，所以文字用「可能」或描述一般用途；沒有合適說明就是空字串，畫面不顯示。
+- **`lineage`**：`Scanner` 用 `ProcessTree.ancestors` 沿著 `ps` 已經讀到的父程序往上找，再由 `Rules.friendlyName` 把每一層整理成簡短名稱：
+  `.app` 裡的程式顯示成 `X.app`（巢狀的寫成 `Y.app（在 X.app 裡）`，在 App 裡跑的腳本用腳本名稱），其他用 `shortName`。
+  只留名稱、不含路徑和參數（參數裡可能有使用者名稱）；超過 5 層只留最近的，前面加「…」。
+
+```mermaid
+flowchart LR
+    PS["ps 讀到的程序清單"] --> ANC["往上找父程序<br/>ProcessTree.ancestors"]
+    ANC --> FN["每一層取簡短名稱<br/>Rules.friendlyName"]
+    FN --> LIN["誰啟動的<br/>ChatGPT.app → CodexCLI.app → server.mjs"]
+    CMD["這個程序的指令文字"] --> AB["Rules.about<br/>aboutRules → aboutByTool"]
+    AB --> TXT["ℹ️ 一句白話說明（或空白）"]
+```
 
 ---
 
@@ -271,6 +290,9 @@ flowchart TD
 - **為什麼辨識規則是文字比對？** 簡單、可預期、容易測試和擴充。代價是新工具或改名會漏掉；`--debug` 就是用來快速補規則的。
 - **為什麼 `stop()` 要重新掃描、比對「編號＋指令」？** 使用者看到卡片到按下按鈕之間，程序可能已經結束，編號被別的程序重用。不確認就送訊號，可能誤殺。
 - **為什麼停止要先子後父？** 先停父程序，子程序會變成孤兒繼續跑；先停子程序再停父程序，才收得乾淨。
+- **為什麼白話說明用內建規則，而不是去讀程式的設定檔？** 例如 ChatGPT App 的外掛資料夾裡有說明檔，讀了會更準，但那會讓 App 從「只看程序清單」變成「會翻你家目錄裡的檔案」，
+  隱私承諾（只讀 `ps`／`lsof`）就要改，風險也變大。所以只看指令文字、用「可能」的語氣，寧可說得少，也不要說得太肯定。
+- **為什麼「誰啟動的」只留簡短名稱？** 完整指令可能含使用者名稱、專案名稱；簡短名稱已經足夠回答「它是被誰帶起來的」，而且不會因為截圖分享而洩漏資料。
 - **為什麼忙碌／閒置要比兩次？** `ps` 的 CPU 時間是從啟動累積到現在的總數，單看一次分不出「現在」在不在忙。
 - **為什麼不存任何設定？** 沒有需要記住的東西，也就不會有隱私問題；展開狀態放在記憶體，關掉就沒了。
 - **為什麼選單列圖示不用顏色？** macOS 選單列的圖示會被系統統一成單色（跟著淺色／深色模式），所以用「形狀」（空心／實心／三角形）和數字表達狀況。

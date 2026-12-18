@@ -3,6 +3,7 @@
 // 白話說明：
 //   - 掃描：請系統工具 `ps`（列出所有程序）和 `lsof`（列出誰在等人連線、程序在哪個資料夾）回報，
 //     再用 Rules.swift 的規則挑出 AI 工具和開發程式，整理成 WatchedItem（畫面上的一張卡片）。
+//   - 誰啟動的：沿著 `ps` 讀到的「父程序」一層一層往上，整理成簡短名稱（不含路徑和參數），只放在記憶體裡。
 //   - 忙碌／閒置：比較「兩次掃描之間」這個程序多用了多少 CPU 時間，所以第一次掃描只能顯示「觀察中」。
 //   - 停止：先重新掃描一次，確認「這個編號的程序現在還是剛剛那個指令」，才送出停止訊號；
 //     而且只會停止「掃描得到的卡片」，系統程序和沒被列出的程序一律不會動。
@@ -202,6 +203,10 @@ final class ProcessWatcher {
                 folderCache[p.pid] = Shell.workingFolder(of: p.pid)
             }
 
+            // 誰啟動的：只用已經讀到的程序清單往上找，每一層只留簡短名稱
+            let ancestorCommands = ProcessTree.ancestors(of: p.pid, in: procs).compactMap { procs[$0]?.command }
+            let chain = Rules.lineage(ancestorCommands: ancestorCommands, ownName: title)
+
             items.append(WatchedItem(
                 pid: p.pid,
                 signature: "\(p.pid)|\(p.command)",
@@ -219,7 +224,9 @@ final class ProcessWatcher {
                 runningText: Rules.durationText(p.elapsedSeconds),
                 ports: portList,
                 childCount: kids.count,
-                command: String(p.command.prefix(400))))
+                command: String(p.command.prefix(400)),
+                about: Rules.about(p.command, toolName: c.name),
+                lineage: chain))
         }
 
         // 清掉已經不存在的程序留下的紀錄

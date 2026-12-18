@@ -6,7 +6,9 @@
 //     （命令列版的 `term-procscope --rules-test` 會用假的指令範例檢查這些規則）。
 //   - 真正去讀電腦裡有哪些程序、停止程序，在 Scanner.swift。
 //   - 規則不夠用（漏抓或誤抓）時，只要改這個檔案：AI 工具加在 aiRules，要忽略的加在 ignoreByName，
-//     權限警示加在 riskFlags。改完請在 scripts/selftest.sh 對應的測試裡補一個範例。
+//     權限警示加在 riskFlags，卡片上的白話說明加在 aboutRules。改完請在 CLI/main.swift 的 runRulesTest() 補一個範例。
+//   - 「白話說明」（about）和「誰啟動的」（lineage）也在這裡：前者是內建的一句話，用「可能」的語氣，
+//     只看指令文字猜；後者把程序一代一代的名字整理成「ChatGPT.app → codex → server.mjs」，只留簡短名稱（不含路徑和參數）。
 //
 // 設計原則：寧可漏列，也不要誤列系統程式；而且「停止」只會作用在這裡辨識得出來的程序。
 
@@ -72,6 +74,10 @@ struct WatchedItem: Identifiable, Equatable {
     let ports: [PortInfo]
     let childCount: Int
     let command: String
+    /// 一句白話說明（內建規則猜的，用「可能」的語氣）；沒有合適的說明就是空字串
+    let about: String
+    /// 誰啟動的：由最上層到這個程序，每一層只留簡短名稱（不含路徑和參數）
+    let lineage: [String]
 }
 
 // MARK: - 小工具：用文字規則比對
@@ -115,6 +121,12 @@ enum Rules {
         let pattern: NSRegularExpression
         let text: String
         let severity: Int
+    }
+
+    /// 白話說明規則：指令符合 pattern 時，卡片上顯示 text。先符合的先用，所以具體的放前面。
+    struct AboutRule {
+        let pattern: NSRegularExpression
+        let text: String
     }
 
     /// 一律不列出：常駐的系統元件、憑證元件，以及 Claude 桌面 App 自己。
@@ -163,6 +175,30 @@ enum Rules {
     ]
 
     static let exposedPortText = "對區網開放：同一個 Wi-Fi 的其他裝置也連得到"
+
+    /// 卡片上的白話說明（具體的放前面）。這些是「看指令文字猜的」，所以都用「可能」或描述一般用途，不保證它此刻在做什麼。
+    static let aboutRules: [AboutRule] = [
+        AboutRule(pattern: makeRegex(#"chatgpt\.app/.*server\.mjs"#),
+                  text: "可能是 ChatGPT 桌面 App 內建的輔助程式（Codex 的工具伺服器）；平常閒置，等 App 呼叫它。"),
+        AboutRule(pattern: makeRegex(#"http\.server"#),
+                  text: "Python 內建的簡易網頁伺服器，常用來臨時分享資料夾；連得到它的人都看得到那個資料夾的內容。"),
+        AboutRule(pattern: makeRegex(#"vite|webpack|next\s+(dev|start)|nodemon|live-server"#),
+                  text: "網頁開發用的伺服器，寫網頁時用來即時預覽；通常只在開發時需要。"),
+        AboutRule(pattern: makeRegex(#"uvicorn|flask|gunicorn|streamlit"#),
+                  text: "用 Python 寫的網站或應用程式的伺服器。"),
+        AboutRule(pattern: makeRegex(#"jupyter"#),
+                  text: "Jupyter 筆記本：在網頁上寫和執行 Python 程式的工具。"),
+    ]
+
+    /// 沒有符合上面具體規則時，依工具名稱給一句一般說明。
+    static let aboutByTool: [String: String] = [
+        "Claude Code": "Anthropic 的命令列 AI 助理，可以在你指定的資料夾裡讀寫檔案、執行指令（要看它的權限設定）。",
+        "Codex": "OpenAI 的命令列 AI 助理，可以在你指定的資料夾裡讀寫檔案、執行指令（要看它的權限設定）。",
+        "Gemini CLI": "Google 的命令列 AI 助理，可以在你指定的資料夾裡讀寫檔案、執行指令（要看它的權限設定）。",
+        "Aider": "在終端機裡和 AI 一起修改程式碼的工具。",
+        "Cursor Agent": "Cursor 的命令列 AI 助理。",
+        "MCP 伺服器": "給 AI 工具接外部功能（檔案、資料庫、網頁…）的小程式。",
+    ]
 
     // MARK: 判斷
 
@@ -216,6 +252,62 @@ enum Rules {
             return String(first[first.index(after: slash)...])
         }
         return first
+    }
+
+    // MARK: 白話說明與「誰啟動的」
+
+    /// 這個程序的白話說明；沒有合適的說明就回傳空字串。
+    static func about(_ command: String, toolName: String) -> String {
+        for rule in aboutRules where command.matches(rule.pattern) {
+            return rule.text
+        }
+        return aboutByTool[toolName] ?? ""
+    }
+
+    /// 最外層的 .app 名稱（例如 /Applications/ChatGPT.app/Contents/… → ChatGPT）。
+    private static let outerAppRule = makeRegex(#"^/(?:[^/]+/)*?([^/]+)\.app/Contents/"#)
+    /// 指令裡出現的每一個 .app 名稱（巢狀的 App 會出現好幾個）。
+    private static let anyAppRule = makeRegex(#"([^/]+)\.app/Contents/"#)
+
+    /// 一個程序的簡短名稱，用在「誰啟動的」：只留名稱，不含路徑和參數。
+    /// 例：ChatGPT.app、CodexCLI.app（在 ChatGPT.app 裡）、server.mjs（在 ChatGPT.app 裡）、zsh、login。
+    static func friendlyName(_ command: String) -> String {
+        if let outer = command.firstCapture(outerAppRule) {
+            let inner = lastCapture(command, anyAppRule) ?? outer
+            if inner != outer {
+                return "\(inner).app（在 \(outer).app 裡）"
+            }
+            // 同一個 App 裡跑的 node／python 腳本：用腳本名稱比較有意義
+            if firstToken(command).matches(runtimeToken), let script = command.firstCapture(scriptNameRule) {
+                return "\(script)（在 \(outer).app 裡）"
+            }
+            return "\(outer).app"
+        }
+        var name = shortName(command)
+        if name.hasPrefix("-") { name = String(name.dropFirst()) }   // 登入用的 shell 會寫成 -zsh
+        return name
+    }
+
+    /// 「誰啟動誰」：由最上層到這個程序。ancestorCommands 由近到遠（先父程序、再祖父…）；
+    /// 太長時只留最近的 limit 層，最前面加「…」。最後一個是這個程序自己（用卡片的標題）。
+    static func lineage(ancestorCommands: [String], ownName: String, limit: Int = 5) -> [String] {
+        var names: [String] = []
+        for command in ancestorCommands.prefix(limit) {
+            names.append(friendlyName(command))
+        }
+        names.reverse()
+        if ancestorCommands.count > limit { names.insert("…", at: 0) }
+        names.append(ownName)
+        return names
+    }
+
+    private static func lastCapture(_ text: String, _ rx: NSRegularExpression) -> String? {
+        let ns = NSString(string: text)
+        let all = rx.matches(in: text, options: [], range: NSRange(location: 0, length: ns.length))
+        guard let m = all.last, m.numberOfRanges > 1 else { return nil }
+        let r = m.range(at: 1)
+        if r.location == NSNotFound { return nil }
+        return ns.substring(with: r)
     }
 
     // MARK: 文字格式

@@ -8,7 +8,8 @@
 //     是背景還是在某個 Terminal 分頁、忙碌或閒置、開了哪些 port、有哪些權限警示。
 //   - 卡片右上角的「停止」：按下後會先問一次，並告訴你會連帶結束幾個子程序；
 //     如果它沒有理會一般的停止請求，會再問你要不要強制結束。
-//   - 「技術細節」預設收起來（編號與完整指令）；展開狀態記在 WatchStore 裡，所以每 4 秒自動更新時不會自己收起來。
+//   - 卡片上有一行「ℹ️ 白話說明」（內建規則猜的，用「可能」的語氣，沒有合適說明的就不顯示）。
+//   - 「技術細節」預設收起來（誰啟動的、編號與完整指令）；展開狀態記在 WatchStore 裡，所以每 4 秒自動更新時不會自己收起來。
 //   - 每 4 秒自動重新掃描一次（不管有沒有點開）；也可以按「立即更新」。
 //   - 實際的掃描與停止都在 Core/Scanner.swift；辨識規則在 Core/Rules.swift；這裡只負責畫面。
 //
@@ -275,6 +276,12 @@ struct CardView: View {
                 .frame(width: 5)
             VStack(alignment: .leading, spacing: 6) {
                 header
+                if !item.about.isEmpty {
+                    Text("ℹ️ \(item.about)")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if !item.folder.isEmpty {
                     Text("📁 \(item.folder)")
                         .font(.callout)
@@ -385,6 +392,9 @@ struct CardView: View {
         .help("顯示程序編號與完整指令")
         if open {
             VStack(alignment: .leading, spacing: 2) {
+                if item.lineage.count > 1 {
+                    Text("誰啟動的：\(item.lineage.joined(separator: " → "))")
+                }
                 Text("PID \(item.pid)")
                 Text(item.command)
                     .font(.system(.caption, design: .monospaced))

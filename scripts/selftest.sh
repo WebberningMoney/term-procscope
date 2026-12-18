@@ -83,6 +83,8 @@ else
     has "$L" "自動執行模式"   && pass "假的 Claude：有「自動執行模式」警示" || fail "假的 Claude：缺少自動執行模式警示"
     has "$L" "可操作你的電腦畫面" && pass "假的 Claude：有「可操作電腦畫面」警示" || fail "假的 Claude：缺少電腦操作警示"
     has "$L" "children=1"     && pass "假的 Claude：算到 1 個子程序" || fail "假的 Claude：子程序數量不對（$L）"
+    has "$L" "AI 助理"        && pass "假的 Claude：有白話說明" || fail "假的 Claude：缺少白話說明（$L）"
+    has "$L" "> Claude Code"  && pass "假的 Claude：有「誰啟動的」，最後一個是它自己" || fail "假的 Claude：缺少「誰啟動的」（$L）"
 fi
 
 if [ "$HAVE_PY" = 1 ]; then
@@ -93,6 +95,8 @@ if [ "$HAVE_PY" = 1 ]; then
         has "$L" "kind=dev"            && pass "網頁伺服器：被辨識成開發用程式" || fail "網頁伺服器：種類不對（$L）"
         has "$L" "ports=${PORT}(lan)"  && pass "網頁伺服器：偵測到 port ${PORT}，而且對區網開放" || fail "網頁伺服器：port 偵測不對（$L）"
         has "$L" "level=2"             && pass "網頁伺服器：風險是紅色" || fail "網頁伺服器：應該是紅色風險（$L）"
+        has "$L" "簡易網頁伺服器"      && pass "網頁伺服器：有白話說明" || fail "網頁伺服器：缺少白話說明（$L）"
+        has "$L" "> http.server"       && pass "網頁伺服器：有「誰啟動的」，最後一個是它自己" || fail "網頁伺服器：缺少「誰啟動的」（$L）"
     fi
 else
     echo "⚠️ 找不到 python3，略過網頁伺服器的測試（不影響安裝）"

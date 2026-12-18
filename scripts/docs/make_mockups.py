@@ -51,6 +51,9 @@ body { margin: 0; padding: 26px; display: inline-block; background: #cfd6e0;
 .confirm { margin-top: 10px; background: rgba(255,59,48,.09); border-radius: 8px; padding: 8px; font-size: 12.5px; }
 .confirm .bs { display: flex; gap: 8px; margin-top: 8px; }
 .det { font-size: 11.5px; color: #6e6e73; margin-top: 8px; }
+.about { font-size: 12px; color: #6e6e73; margin-top: 6px; line-height: 1.45; }
+.detbox { font-size: 11.5px; color: #6e6e73; margin-top: 4px; line-height: 1.5; word-break: break-all; }
+.detbox .mono { font-family: ui-monospace, Menlo, monospace; font-size: 11px; display: block; margin-top: 3px; }
 .foot { display: flex; justify-content: space-between; border-top: 1px solid #dcdce0; padding-top: 10px; margin-top: 4px; }
 .states { display: flex; gap: 18px; background: rgba(245,245,247,.95); padding: 16px 20px; border-radius: 12px; }
 .st { width: 150px; text-align: center; font-size: 12px; color: #444; line-height: 1.5; }
@@ -88,27 +91,41 @@ EYE_FILL = TERM.replace("{bg}", "#222").replace("{fg}", "#f6f6f8")
 WARN = '<svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 3l10 18H2z" fill="#222"/><rect x="11" y="9" width="2" height="6" fill="#f6f6f8"/><rect x="11" y="16.5" width="2" height="2" fill="#f6f6f8"/></svg>'
 
 
-def card(level, icon, title, state, sub, rows, warns, extra=""):
+def card(level, icon, title, state, sub, rows, warns, extra="", about="", details=""):
     ws = "".join(f'<div class="warn {"r" if level == "red" else "o"}">⚠️ {w}</div>' for w in warns)
     rs = "".join(f'<div class="row">{r}</div>' for r in rows)
+    ab = f'<div class="about">ℹ️ {about}</div>' if about else ""
+    det = f'<div class="det">▾ 技術細節</div><div class="detbox">{details}</div>' if details else '<div class="det">▸ 技術細節</div>'
     return f"""<div class="card"><div class="lv {level}"></div><div class="body">
       <div class="top"><div><div class="title">{icon} {title}<span class="pill">{state}</span></div>
-      <div class="sub">{sub}</div></div><div class="btn">停止</div></div>{rs}{ws}{extra}
-      <div class="det">▸ 技術細節</div></div></div>"""
+      <div class="sub">{sub}</div></div><div class="btn">停止</div></div>{ab}{rs}{ws}{extra}
+      {det}</div></div>"""
+
+
+# 白話說明：和 Sources/Core/Rules.swift 的 aboutByTool／aboutRules 保持一致
+ABOUT_CLAUDE = "Anthropic 的命令列 AI 助理，可以在你指定的資料夾裡讀寫檔案、執行指令（要看它的權限設定）。"
+ABOUT_HTTP = "Python 內建的簡易網頁伺服器，常用來臨時分享資料夾；連得到它的人都看得到那個資料夾的內容。"
+ABOUT_CHATGPT = "可能是 ChatGPT 桌面 App 內建的輔助程式（Codex 的工具伺服器）；平常閒置，等 App 呼叫它。"
 
 
 CLAUDE = card("red", "🤖", "Claude Code", "閒置中", "已執行 2 天 3 小時・背景（沒有 Terminal 視窗）",
               ["📁 /Users/yourname/projects/my-app", '<span style="color:#6e6e73;font-size:11.5px">底下還有 2 個子程序</span>'],
-              ["可操作你的電腦畫面（截圖、點擊、打字）", "自動執行模式：做事前不會逐一問你"])
+              ["可操作你的電腦畫面（截圖、點擊、打字）", "自動執行模式：做事前不會逐一問你"], about=ABOUT_CLAUDE)
 SERVER = card("red", "🖥️", "http.server", "閒置中", "已執行 21 秒・Terminal 分頁 ttys001",
-              ["📁 /Users/yourname/Desktop", "🌐 port 9000（區網可連）"], ["對區網開放：同一個 Wi-Fi 的其他裝置也連得到"])
+              ["📁 /Users/yourname/Desktop", "🌐 port 9000（區網可連）"], ["對區網開放：同一個 Wi-Fi 的其他裝置也連得到"], about=ABOUT_HTTP)
 MOCK = card("green", "🖥️", "mock-server.js", "忙碌中", "已執行 8 分鐘・Terminal 分頁 ttys002",
             ["📁 /Users/yourname/projects/my-app", "🌐 port 8900（僅本機）"], [])
 CONFIRM = """<div class="confirm">確定要停止「Claude Code」嗎？會一併結束底下 2 個子程序。
   <div class="bs"><div class="btn red">確定停止</div><div class="btn">取消</div></div></div>"""
 CLAUDE_CONFIRM = card("red", "🤖", "Claude Code", "閒置中", "已執行 2 天 3 小時・背景（沒有 Terminal 視窗）",
                       ["📁 /Users/yourname/projects/my-app", '<span style="color:#6e6e73;font-size:11.5px">底下還有 2 個子程序</span>'],
-                      ["可操作你的電腦畫面（截圖、點擊、打字）", "自動執行模式：做事前不會逐一問你"], CONFIRM)
+                      ["可操作你的電腦畫面（截圖、點擊、打字）", "自動執行模式：做事前不會逐一問你"], CONFIRM, about=ABOUT_CLAUDE)
+
+
+DETAIL = card("green", "🖥️", "server.mjs", "閒置中", "已執行 15 分鐘・背景（沒有 Terminal 視窗）",
+              ["📁 /Users/yourname/.example/tools"], [], about=ABOUT_CHATGPT,
+              details="誰啟動的：ChatGPT.app → CodexCLI.app（在 ChatGPT.app 裡） → server.mjs<br>PID 12345"
+                      '<span class="mono">/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node ./server.mjs --interaction-client-id local-chatgpt:xxxxxxxx</span>')
 
 
 def panel(cards, summary, sym):
@@ -152,6 +169,7 @@ PAGES = {
     "panel.png": panel(CLAUDE + SERVER + MOCK, ("3", "目前有 3 個 AI／開發工具在執行，2 個需要你注意。"), WARN),
     "stop-confirm.png": panel(CLAUDE_CONFIRM, ("1", "目前有 1 個 AI／開發工具在執行，1 個需要你注意。"), WARN),
     "menubar-states.png": STATES,
+    "details.png": panel(DETAIL, ("1", "目前有 1 個 AI／開發工具在執行，都沒有特別的風險。"), EYE_FILL),
     "where-it-lives.png": WHERE,
     "scope.png": SCOPE,
 }
